@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProEdit Engine - Stable</title>
+    <style>
+        :root { --bg: #121212; --panel: #1e1e1e; --accent: #ffb300; --text: #e0e0e0; }
+        body { margin: 0; background: var(--bg); color: var(--text); font-family: sans-serif; height: 100vh; display: flex; flex-direction: row; overflow: hidden; }
+        
+        #toolbar { width: 320px; background: var(--panel); border-right: 1px solid #333; display: flex; flex-direction: column; z-index: 10; }
+        #canvas-area { flex-grow: 1; display: flex; align-items: center; justify-content: center; position: relative; background: #000; overflow: auto; }
+        
+        .tabs { display: flex; border-bottom: 1px solid #333; background: #1a1a1a; }
+        .tab { flex: 1; padding: 15px; cursor: pointer; text-align: center; font-size: 0.85rem; color: #888; transition: 0.3s; }
+        .tab.active { background: var(--bg); border-top: 2px solid var(--accent); color: var(--accent); font-weight: bold; }
+
+        .panel { padding: 20px; flex-grow: 1; overflow-y: auto; }
+        .slider-group { margin-bottom: 20px; }
+        .slider-header { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 8px; color: #ccc; }
+        input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+        canvas { max-width: 95%; max-height: 95%; box-shadow: 0 0 30px rgba(0,0,0,0.8); }
+        .actions { padding: 20px; border-top: 1px solid #333; display: flex; gap: 10px; background: #1a1a1a; }
+        button { flex: 1; padding: 12px; border: none; background: #333; color: white; border-radius: 4px; cursor: pointer; font-weight: 600; }
+        button:hover { background: #444; }
+    </style>
+</head>
+<body>
+
+<div id="toolbar">
+    <div class="tabs" id="tabContainer">
+        <div class="tab active" data-mode="light">Light</div>
+        <div class="tab" data-mode="color">Color</div>
+        <div class="tab" data-mode="effects">Effects</div>
+    </div>
+    <div id="panel-content" class="panel"></div>
+    <div class="actions">
+        <input type="file" id="input" hidden accept="image/*">
+        <button onclick="document.getElementById('input').click()">📁 Open</button>
+        <button onclick="window.location.reload()">🔄 Reset</button>
+        <button onclick="exportImage()" style="background:var(--accent); color:black;">💾 Export</button>
+    </div>
+</div>
+
+<div id="canvas-area">
+    <canvas id="canvas"></canvas>
+</div>
+
+<script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const input = document.getElementById('input');
+    let img = new Image();
+    
+    let settings = {
+        light: { exposure: 0, contrast: 0, highlights: 0, shadows: 0 },
+        color: { temp: 0, tint: 0, vibrance: 0, saturation: 0 },
+        effects: { texture: 0, clarity: 0, dehaze: 0, vignette: 0 }
+    };
+
+    // Tab Switching Logic
+    document.getElementById('tabContainer').addEventListener('click', (e) => {
+        if(e.target.classList.contains('tab')) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            e.target.classList.add('active');
+            renderPanel(e.target.dataset.mode);
+        }
+    });
+
+    function renderPanel(mode) {
+        const container = document.getElementById('panel-content');
+        container.innerHTML = '';
+        Object.keys(settings[mode]).forEach(key => {
+            container.innerHTML += `
+                <div class="slider-group">
+                    <div class="slider-header"><span>${key.toUpperCase()}</span><span id="val-${key}">${settings[mode][key]}</span></div>
+                    <input type="range" min="-100" max="100" value="${settings[mode][key]}" 
+                           oninput="update('${mode}', '${key}', this.value)">
+                </div>`;
+        });
+    }
+
+    function update(cat, key, val) {
+        settings[cat][key] = val;
+        document.getElementById(`val-${key}`).innerText = val;
+        applyFilters();
+    }
+
+    function applyFilters() {
+        if (!img.complete) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        const b = 100 + parseInt(settings.light.exposure);
+        const c = 100 + parseInt(settings.light.contrast);
+        const s = 100 + parseInt(settings.color.saturation);
+        
+        // Applying Filter
+        ctx.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
+        ctx.drawImage(img, 0, 0);
+    }
+
+    input.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if(!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            img.onload = () => {
+                canvas.width = img.width; 
+                canvas.height = img.height;
+                applyFilters();
+            };
+            img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+
+    function exportImage() {
+        if(!img.src) { alert("पहले फोटो ओपन करें!"); return; }
+        const link = document.createElement('a');
+        link.download = 'ProEdit_Export.png';
+        link.href = canvas.toDataURL('image/png', 1.0);
+        link.click();
+    }
+
+    // Initialize
+    renderPanel('light');
+</script>
+</body>
+  </html>
+  
